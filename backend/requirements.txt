@@ -10,6 +10,7 @@ google-generativeai>=0.3.0  # Gemini
 
 # Database - using psycopg (pure Python) instead of psycopg2-binary for compatibility
 psycopg[binary]>=3.1.0
+psycopg-pool>=3.2.0  # Connection pooling for psycopg
 
 # Data validation - using newer versions compatible with Python 3.13
 pydantic>=2.6.0
