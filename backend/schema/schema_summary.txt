@@ -1,0 +1,18 @@
+Database Schema Summary
+Generated: 2026-04-23T16:26:48.584699
+Database: PostgreSQL
+Total Tables: 71
+
+Total Rows: 465,347
+
+Largest Tables:
+  external_checklist: 228,543 rows
+  certificate_fields: 120,825 rows
+  document_checklist: 39,304 rows
+  checklist_groups_remarks: 18,652 rows
+  survey_checklist: 12,574 rows
+  vehicle_out: 8,504 rows
+  vehicle_in: 7,891 rows
+  iso_tank: 4,701 rows
+  service_tank: 4,114 rows
+  items: 3,279 rows
