@@ -1,6 +1,9 @@
 """Tests for SQL query validation service."""
 
 import pytest
+import logging
+from unittest.mock import Mock, patch, MagicMock
+import psycopg
 from app.services.query_service import QueryValidator, QueryValidationError
 
 
@@ -307,3 +310,182 @@ def test_allowed_tables_list(validator):
     }
     
     assert validator.ALLOWED_TABLES == expected_tables
+
+
+# Query Execution Tests
+
+from unittest.mock import Mock, patch, MagicMock
+from app.services.query_service import QueryService, QueryExecutionError
+
+
+@pytest.fixture
+def mock_settings(monkeypatch):
+    """Mock settings for testing."""
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@localhost/testdb")
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+
+
+@pytest.fixture
+def query_service(mock_settings):
+    """Create a query service instance for testing."""
+    return QueryService()
+
+
+def test_execute_query_returns_results(query_service):
+    """Happy path: Query returns results as list of dictionaries with correct column names."""
+    with patch('app.services.query_service.get_db') as mock_get_db:
+        mock_db = MagicMock()
+        mock_db.execute_query.return_value = [
+            {"id": "1", "name": "Tank A", "capacity": 5000},
+            {"id": "2", "name": "Tank B", "capacity": 3000}
+        ]
+        mock_get_db.return_value = mock_db
+        
+        # Recreate service with mocked db
+        service = QueryService()
+        result = service.execute_query("SELECT * FROM tanks")
+        
+        assert result["success"] is True
+        assert len(result["data"]) == 2
+        assert result["data"][0]["name"] == "Tank A"
+        assert result["data"][1]["name"] == "Tank B"
+        assert result["row_count"] == 2
+        assert result["truncated"] is False
+        assert "executed_at" in result
+
+
+def test_execute_query_returns_empty_list(query_service):
+    """Happy path: Query with no results returns empty list."""
+    with patch('app.services.query_service.get_db') as mock_get_db:
+        mock_db = MagicMock()
+        mock_db.execute_query.return_value = []
+        mock_get_db.return_value = mock_db
+        
+        service = QueryService()
+        result = service.execute_query("SELECT * FROM tanks WHERE id = '999'")
+        
+        assert result["success"] is True
+        assert result["data"] == []
+        assert result["row_count"] == 0
+        assert result["truncated"] is False
+
+
+def test_execute_query_truncates_large_results(query_service):
+    """Edge case: Query returning large result set is truncated with warning."""
+    with patch('app.services.query_service.get_db') as mock_get_db:
+        mock_db = MagicMock()
+        # Create 150 rows (exceeds default max of 100)
+        large_result = [{"id": str(i), "name": f"Tank {i}"} for i in range(150)]
+        mock_db.execute_query.return_value = large_result
+        mock_get_db.return_value = mock_db
+        
+        service = QueryService()
+        result = service.execute_query("SELECT * FROM tanks")
+        
+        assert result["success"] is True
+        assert len(result["data"]) == 100  # Truncated to max_result_rows
+        assert result["row_count"] == 150  # Original count
+        assert result["truncated"] is True
+
+
+def test_execute_query_validation_failure(query_service):
+    """Error path: Invalid query returns validation error."""
+    with patch('app.services.query_service.get_db') as mock_get_db:
+        mock_db = MagicMock()
+        mock_get_db.return_value = mock_db
+        
+        service = QueryService()
+        result = service.execute_query("INSERT INTO tanks VALUES (1, 'Tank X')")
+        
+        assert result["success"] is False
+        assert "error" in result
+        assert "only" in result["error"].lower() and "select" in result["error"].lower()
+        assert "data" not in result
+
+
+def test_execute_query_syntax_error(query_service):
+    """Error path: Query with syntax error returns clear error message."""
+    with patch('app.services.query_service.get_db') as mock_get_db:
+        mock_db = MagicMock()
+        # Use a valid query structure that will pass validation but fail at execution
+        mock_db.execute_query.side_effect = psycopg.errors.SyntaxError("syntax error at or near 'SELCT'")
+        mock_get_db.return_value = mock_db
+        
+        service = QueryService()
+        # This query passes validation (valid SELECT on known table) but will fail at execution
+        result = service.execute_query("SELECT * FROM tanks")
+        
+        assert result["success"] is False
+        assert "syntax error" in result["error"].lower()
+
+
+def test_execute_query_database_error(query_service):
+    """Error path: Database error during execution is handled gracefully."""
+    with patch('app.services.query_service.get_db') as mock_get_db:
+        mock_db = MagicMock()
+        mock_db.execute_query.side_effect = psycopg.DatabaseError("column 'invalid_column' does not exist")
+        mock_get_db.return_value = mock_db
+        
+        service = QueryService()
+        result = service.execute_query("SELECT invalid_column FROM tanks")
+        
+        assert result["success"] is False
+        assert "database error" in result["error"].lower()
+
+
+def test_execute_query_connection_failure(query_service):
+    """Error path: Database connection failure is handled gracefully."""
+    with patch('app.services.query_service.get_db') as mock_get_db:
+        mock_db = MagicMock()
+        mock_db.execute_query.side_effect = ConnectionError("Failed to connect to database")
+        mock_get_db.return_value = mock_db
+        
+        service = QueryService()
+        result = service.execute_query("SELECT * FROM tanks")
+        
+        assert result["success"] is False
+        assert "failed to connect" in result["error"].lower()
+
+
+def test_execute_query_logs_execution(query_service, caplog):
+    """Integration: Query execution is logged."""
+    with patch('app.services.query_service.get_db') as mock_get_db:
+        mock_db = MagicMock()
+        mock_db.execute_query.return_value = [{"id": "1", "name": "Tank A"}]
+        mock_get_db.return_value = mock_db
+        
+        service = QueryService()
+        with caplog.at_level(logging.INFO):
+            result = service.execute_query("SELECT * FROM tanks")
+        
+        assert result["success"] is True
+        # Check that query was logged
+        assert any("Query execution requested" in record.message for record in caplog.records)
+        assert any("Query executed successfully" in record.message for record in caplog.records)
+
+
+def test_execute_query_empty_string(query_service):
+    """Edge case: Empty query string returns validation error."""
+    with patch('app.services.query_service.get_db') as mock_get_db:
+        mock_db = MagicMock()
+        mock_get_db.return_value = mock_db
+        
+        service = QueryService()
+        result = service.execute_query("")
+        
+        assert result["success"] is False
+        assert "empty" in result["error"].lower()
+
+
+def test_execute_query_unknown_table(query_service):
+    """Edge case: Query on unknown table returns validation error."""
+    with patch('app.services.query_service.get_db') as mock_get_db:
+        mock_db = MagicMock()
+        mock_get_db.return_value = mock_db
+        
+        service = QueryService()
+        result = service.execute_query("SELECT * FROM unknown_table")
+        
+        assert result["success"] is False
+        assert "unknown table" in result["error"].lower()

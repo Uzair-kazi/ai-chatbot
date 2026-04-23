@@ -3,8 +3,13 @@
 import sqlparse
 from sqlparse.sql import Statement, Token
 from sqlparse.tokens import Keyword, DML
-from typing import Optional
+from typing import Optional, Any
 import logging
+from datetime import datetime, timezone
+import psycopg
+
+from app.core.database import get_db
+from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -185,6 +190,125 @@ class QueryValidator:
         return tables
 
 
+class QueryExecutionError(Exception):
+    """Raised when query execution fails."""
+    pass
+
+
+class QueryService:
+    """Service for validating and executing SQL queries."""
+    
+    def __init__(self):
+        """Initialize query service."""
+        self.validator = QueryValidator()
+        self.db = get_db()
+        self.settings = get_settings()
+    
+    def execute_query(self, query: str) -> dict[str, Any]:
+        """
+        Validate and execute a SQL query.
+        
+        Args:
+            query: SQL query string to execute
+            
+        Returns:
+            Dictionary with:
+                - success: bool
+                - data: list of dictionaries (if successful)
+                - error: error message (if failed)
+                - row_count: number of rows returned
+                - truncated: bool indicating if results were truncated
+                - executed_at: timestamp of execution
+        """
+        executed_at = datetime.now(timezone.utc).isoformat()
+        
+        # Log the query attempt
+        logger.info(f"Query execution requested: {query[:100]}...")
+        
+        # Validate the query
+        is_valid, error_message = self.validator.validate(query)
+        if not is_valid:
+            logger.warning(f"Query validation failed: {error_message}")
+            return {
+                "success": False,
+                "error": error_message,
+                "executed_at": executed_at
+            }
+        
+        # Execute the query
+        try:
+            results = self.db.execute_query(query)
+            row_count = len(results)
+            truncated = False
+            
+            # Check if results need to be truncated
+            max_rows = self.settings.max_result_rows
+            if row_count > max_rows:
+                results = results[:max_rows]
+                truncated = True
+                logger.warning(f"Query results truncated from {row_count} to {max_rows} rows")
+            
+            logger.info(f"Query executed successfully: {row_count} rows returned")
+            
+            return {
+                "success": True,
+                "data": results,
+                "row_count": row_count,
+                "truncated": truncated,
+                "executed_at": executed_at
+            }
+            
+        except psycopg.errors.SyntaxError as e:
+            error_msg = f"SQL syntax error: {str(e)}"
+            logger.error(error_msg)
+            return {
+                "success": False,
+                "error": error_msg,
+                "executed_at": executed_at
+            }
+        
+        except psycopg.errors.OperationalError as e:
+            error_msg = f"Database connection error: {str(e)}"
+            logger.error(error_msg)
+            return {
+                "success": False,
+                "error": error_msg,
+                "executed_at": executed_at
+            }
+        
+        except psycopg.DatabaseError as e:
+            error_msg = f"Database error: {str(e)}"
+            logger.error(error_msg)
+            return {
+                "success": False,
+                "error": error_msg,
+                "executed_at": executed_at
+            }
+        
+        except ConnectionError as e:
+            error_msg = f"Failed to connect to database: {str(e)}"
+            logger.error(error_msg)
+            return {
+                "success": False,
+                "error": error_msg,
+                "executed_at": executed_at
+            }
+        
+        except Exception as e:
+            error_msg = f"Unexpected error during query execution: {str(e)}"
+            logger.error(error_msg)
+            return {
+                "success": False,
+                "error": error_msg,
+                "executed_at": executed_at
+            }
+
+
 def get_query_validator() -> QueryValidator:
     """Get or create the global query validator instance."""
     return QueryValidator()
+
+
+def get_query_service() -> QueryService:
+    """Get or create the global query service instance."""
+    return QueryService()
