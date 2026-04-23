@@ -4,55 +4,44 @@ from openai import OpenAI
 from typing import Any, Optional
 import logging
 import json
+import os
 
 from .base import LLMProvider
 
 logger = logging.getLogger(__name__)
 
-# Database schema context
-DATABASE_SCHEMA = """
-Tank Management System Database Schema:
 
-Main Tank Tables:
-- iso_tank: ISO tank inventory (id, tankNumber, isoTankStatus, vehicleInId, vehicleOutId, createdAt, updatedAt)
-- service_tank: Service tank information
-- TankDimensions: Tank dimension specifications
-- TankThikness: Tank thickness measurements
-- tank_images: Tank photos and documentation
+def load_database_schema() -> str:
+    """Load database schema from the extracted schema file."""
+    try:
+        # Get the path to the schema file
+        current_dir = os.path.dirname(os.path.abspath(__file__))
+        schema_path = os.path.join(current_dir, "..", "..", "..", "schema", "llm_schema.md")
+        schema_path = os.path.normpath(schema_path)
+        
+        with open(schema_path, 'r', encoding='utf-8') as f:
+            schema_content = f.read()
+        
+        logger.info("Loaded database schema from llm_schema.md")
+        return schema_content
+        
+    except Exception as e:
+        logger.error(f"Failed to load schema from file: {e}")
+        # Fallback schema if file is not available
+        return """
+Tank Management System Database Schema (PostgreSQL):
 
-Vehicle & Entry:
-- vehicle_in: Vehicle entry records
-- vehicle_out: Vehicle exit records  
-- general_vehicle: General vehicle information
+IMPORTANT: This is a PostgreSQL database. Use PostgreSQL syntax:
+- Date functions: EXTRACT(MONTH FROM "createdAt"), CURRENT_DATE, NOW()
+- NOT MySQL functions like MONTH(), CURDATE()
+- Column names are case-sensitive, use double quotes for mixed case: "createdAt"
 
-Inspection & Cleaning:
-- iso_inspection: ISO tank inspections
-- iso_cleaning: ISO tank cleaning records
-- iso_cleaning_history: Historical cleaning data
-- service_inspections: Service tank inspections
-- service_cleanings: Service tank cleaning
-- cleaning_information: Cleaning process details
-
-Certificates:
-- iso_certificates: ISO tank certificates
-- service_certificates: Service tank certificates
-- certificate_entries: Certificate data entries
-- suraksha_certificate: Suraksha safety certificates
-
-Business & Operations:
-- clients: Customer information
-- shippers: Shipping companies
-- transporters: Transport companies
-- estimates: Cost estimates
-- bays: Storage bay information
-- areas: Facility areas
-
-Common queries:
-- Count ISO tanks: SELECT COUNT(*) FROM iso_tank
-- Active tanks: SELECT * FROM iso_tank WHERE isoTankStatus = 'ACTIVE'
-- Recent entries: SELECT * FROM vehicle_in WHERE createdAt > '2024-01-01'
-- Tank inspections: SELECT * FROM iso_inspection WHERE tankId = 'xxx'
+Main tables: iso_tank, service_tank, suraksha_certificate, vehicle_in, vehicle_out
 """
+
+
+# Load schema at module level
+DATABASE_SCHEMA = load_database_schema()
 
 # Function definition for OpenAI
 QUERY_DATABASE_FUNCTION = {
@@ -95,13 +84,20 @@ class OpenAIProvider(LLMProvider):
             # Build messages from conversation history
             messages = [{
                 "role": "system",
-                "content": f"""You are a helpful assistant for a tank management system.
+                "content": f"""CRITICAL: You have complete database schema information below. NEVER query information_schema, pg_catalog, or any system tables to discover schema information.
 
 {DATABASE_SCHEMA}
 
-When the user asks a question about tanks, readings, or related data, use the query_database function to generate an appropriate SQL query.
-Only generate SELECT queries - no INSERT, UPDATE, DELETE, or other modifications are allowed.
-If the question is ambiguous or you need more information, ask for clarification instead of calling the function."""
+You are a helpful assistant for a tank management system. All necessary schema information is provided above - use ONLY the tables and columns listed there.
+
+STRICT RULES:
+- NEVER query information_schema, pg_catalog, pg_stat_*, or any system tables
+- NEVER attempt to discover schema information - it's already provided
+- Use ONLY the tables listed in the schema above
+- When the user asks a question about tanks, readings, or related data, use the query_database function to generate an appropriate SQL query
+- Only generate SELECT queries - no INSERT, UPDATE, DELETE, or other modifications are allowed
+- If the question is ambiguous or you need more information, ask for clarification instead of calling the function
+- If asked about a table not in the schema, explain that it's not available rather than trying to discover it"""
             }]
             
             for msg in conversation_history:
