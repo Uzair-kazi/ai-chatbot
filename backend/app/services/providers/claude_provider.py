@@ -154,6 +154,26 @@ STRICT RULES:
                         sql_query = block.input.get("sql_query", "")
                         explanation = block.input.get("explanation", "")
                         
+                        # CRITICAL: Detect and reject introspection attempts
+                        sql_lower = sql_query.lower()
+                        forbidden_patterns = [
+                            "information_schema",
+                            "pg_catalog",
+                            "pg_stat_",
+                            "pg_tables",
+                            "pg_class",
+                            "pg_attribute"
+                        ]
+                        
+                        for pattern in forbidden_patterns:
+                            if pattern in sql_lower:
+                                logger.warning(f"Rejected introspection query containing '{pattern}': {sql_query}")
+                                return {
+                                    "success": True,
+                                    "needs_clarification": True,
+                                    "clarification_message": f"I cannot query system tables like {pattern}. I have complete schema information already provided. Let me answer your question using the available tables. Could you please rephrase your question about the tank data?"
+                                }
+                        
                         logger.info(f"Claude generated SQL: {sql_query}")
                         logger.info(f"Explanation: {explanation}")
                         
