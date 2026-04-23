@@ -24,12 +24,81 @@ class QueryValidator:
     
     # Known tables in the tank management database
     ALLOWED_TABLES = {
-        "tanks",
-        "tank_readings",
-        "tank_types",
-        "locations",
-        "alerts",
-        "maintenance_logs"
+        # Main tank tables
+        "iso_tank",
+        "service_tank", 
+        "tank_images",
+        "TankDimensions",
+        "TankThikness",
+        
+        # Vehicle and entry tables
+        "vehicle_in",
+        "vehicle_out",
+        "general_vehicle",
+        
+        # Inspection and cleaning
+        "iso_inspection",
+        "iso_cleaning",
+        "iso_cleaning_history",
+        "service_inspections",
+        "service_cleanings",
+        "service_cleaning_process",
+        "cleaning_information",
+        "service_cleaning_informations",
+        
+        # Certificates
+        "iso_certificates",
+        "service_certificates",
+        "certificate_entries",
+        "certificate_fields",
+        "service_certificate_entries",
+        "suraksha_certificate",
+        
+        # Checklists and surveys
+        "surveyForm",
+        "survey_checklist",
+        "checklist_categories",
+        "checklist_entries",
+        "checklist_groups",
+        "checklist_items",
+        "external_checklist",
+        "document_checklist",
+        "suraksha_checklist",
+        
+        # Locations and areas
+        "areas",
+        "sub_areas",
+        "bays",
+        "bay_assignment",
+        
+        # Clients and business
+        "clients",
+        "service_clients",
+        "shippers",
+        "transporters",
+        "suraksha_client_emails",
+        
+        # Estimates and rates
+        "estimates",
+        "service_estimates", 
+        "estimate_items",
+        "estimate_rates",
+        "estimate_tasks",
+        
+        # Other operational tables
+        "inspection_cycles",
+        "due_test",
+        "rejected_tankers",
+        "suraksha_tanker",
+        "suraksha_vehicle",
+        "compartment",
+        "baffles",
+        "swing_bolt",
+        "prv",
+        "visitor",
+        "user",
+        "roles",
+        "roles_modules"
     }
     
     # Dangerous patterns to reject

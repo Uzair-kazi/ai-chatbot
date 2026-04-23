@@ -13,19 +13,45 @@ logger = logging.getLogger(__name__)
 DATABASE_SCHEMA = """
 Tank Management System Database Schema:
 
-Tables:
-- tanks: Tank inventory (id, name, capacity, type_id, location_id, status)
-- tank_readings: Sensor readings (id, tank_id, reading_value, reading_date, sensor_type)
-- tank_types: Tank type definitions (id, type_name, description)
-- locations: Location information (id, location_name, address)
-- alerts: System alerts (id, tank_id, alert_type, alert_message, created_at)
-- maintenance_logs: Maintenance history (id, tank_id, maintenance_type, performed_at, notes)
+Main Tank Tables:
+- iso_tank: ISO tank inventory (id, tankNumber, isoTankStatus, vehicleInId, vehicleOutId, createdAt, updatedAt)
+- service_tank: Service tank information
+- TankDimensions: Tank dimension specifications
+- TankThikness: Tank thickness measurements
+- tank_images: Tank photos and documentation
+
+Vehicle & Entry:
+- vehicle_in: Vehicle entry records
+- vehicle_out: Vehicle exit records  
+- general_vehicle: General vehicle information
+
+Inspection & Cleaning:
+- iso_inspection: ISO tank inspections
+- iso_cleaning: ISO tank cleaning records
+- iso_cleaning_history: Historical cleaning data
+- service_inspections: Service tank inspections
+- service_cleanings: Service tank cleaning
+- cleaning_information: Cleaning process details
+
+Certificates:
+- iso_certificates: ISO tank certificates
+- service_certificates: Service tank certificates
+- certificate_entries: Certificate data entries
+- suraksha_certificate: Suraksha safety certificates
+
+Business & Operations:
+- clients: Customer information
+- shippers: Shipping companies
+- transporters: Transport companies
+- estimates: Cost estimates
+- bays: Storage bay information
+- areas: Facility areas
 
 Common queries:
-- List all tanks: SELECT * FROM tanks
-- Get tank readings: SELECT * FROM tank_readings WHERE tank_id = 'xxx'
-- Find tanks by capacity: SELECT * FROM tanks WHERE capacity > 1000
-- Join tanks with locations: SELECT t.*, l.location_name FROM tanks t JOIN locations l ON t.location_id = l.id
+- Count ISO tanks: SELECT COUNT(*) FROM iso_tank
+- Active tanks: SELECT * FROM iso_tank WHERE isoTankStatus = 'ACTIVE'
+- Recent entries: SELECT * FROM vehicle_in WHERE createdAt > '2024-01-01'
+- Tank inspections: SELECT * FROM iso_inspection WHERE tankId = 'xxx'
 """
 
 # Function definition for OpenAI

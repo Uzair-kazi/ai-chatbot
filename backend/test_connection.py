@@ -75,27 +75,27 @@ def test_connection():
     print()
     print("4. Checking database tables...")
     try:
-        # Try to query tanks table
-        result = db.execute_query("SELECT COUNT(*) as count FROM tanks")
+        # Try to query iso_tank table (your main table)
+        result = db.execute_query("SELECT COUNT(*) as count FROM iso_tank")
         count = result[0]['count'] if result else 0
-        print(f"   ✓ tanks table exists ({count} rows)")
+        print(f"   ✓ iso_tank table exists ({count} rows)")
         
     except Exception as e:
         error_msg = str(e)
         if "does not exist" in error_msg:
-            print("   ✗ tanks table does NOT exist")
+            print("   ✗ iso_tank table does NOT exist")
             print()
-            print("   You need to create the database schema.")
-            print("   See README.md 'Setup Instructions' section.")
+            print("   This should be your main tank table.")
+            print("   Please check your database setup.")
             return False
         else:
-            print(f"   ✗ Error querying tanks table: {e}")
+            print(f"   ✗ Error querying iso_tank table: {e}")
             return False
     
     # Step 5: Check other tables
     print()
-    print("5. Checking other tables...")
-    tables = ['tank_readings', 'tank_types', 'locations', 'alerts', 'maintenance_logs']
+    print("5. Checking other important tables...")
+    tables = ['service_tank', 'vehicle_in', 'vehicle_out', 'iso_inspection', 'iso_cleaning']
     missing_tables = []
     
     for table in tables:
@@ -118,9 +118,7 @@ def test_connection():
     if missing_tables:
         print(f"✗ Missing tables: {', '.join(missing_tables)}")
         print()
-        print("Next steps:")
-        print("1. Create the missing tables using the schema")
-        print("2. Grant SELECT permissions to chatbot_readonly user")
+        print("Some tables are missing from your tank management system.")
         return False
     else:
         print("✓ All checks passed! Database is ready.")
