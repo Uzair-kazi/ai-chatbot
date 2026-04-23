@@ -196,7 +196,9 @@ def generate_schema_files(schema_data):
         f.write('**IMPORTANT**: This is a PostgreSQL database. Use PostgreSQL syntax:\n')
         f.write('- Date functions: `EXTRACT(MONTH FROM "createdAt")`, `CURRENT_DATE`, `NOW()`\n')
         f.write('- NOT MySQL functions like `MONTH()`, `CURDATE()`\n')
-        f.write('- Column names are case-sensitive, use double quotes for mixed case: `"createdAt"`\n\n')
+        f.write('- **CRITICAL**: Column names with mixed case MUST use double quotes: `"vehicleInId"`, `"createdAt"`, `"isoTankStatus"`\n')
+        f.write('- Without quotes, PostgreSQL converts to lowercase and queries will fail\n')
+        f.write('- Example: `t.vehicleInId` is WRONG → use `t."vehicleInId"` instead\n\n')
         
         # Core tables that should have complete column lists
         core_tables = {'iso_tank', 'service_tank', 'suraksha_certificate', 'vehicle_in', 'vehicle_out'}
@@ -310,35 +312,35 @@ def generate_schema_files(schema_data):
         if 'iso_tank' in table_names and 'vehicle_in' in table_names:
             f.write('-- ISO tanks with their entry vehicle information\n')
             f.write('SELECT \n')
-            f.write('    t.tankNumber,\n')
-            f.write('    t.isoTankStatus,\n')
+            f.write('    t."tankNumber",\n')
+            f.write('    t."isoTankStatus",\n')
             f.write('    v.vehicle_number,\n')
             f.write('    v.in_date_time\n')
             f.write('FROM iso_tank t\n')
-            f.write('JOIN vehicle_in v ON t.vehicleInId = v.id\n')
-            f.write('WHERE t.isoTankStatus = \'ACTIVE\';\n\n')
+            f.write('JOIN vehicle_in v ON t."vehicleInId" = v.id\n')
+            f.write('WHERE t."isoTankStatus" = \'ACTIVE\';\n\n')
         
         # Tanks with certificates
         if 'iso_tank' in table_names and 'suraksha_certificate' in table_names:
             f.write('-- Tanks with their certificates\n')
             f.write('SELECT \n')
-            f.write('    t.tankNumber,\n')
+            f.write('    t."tankNumber",\n')
             f.write('    COUNT(c.id) as certificate_count\n')
             f.write('FROM iso_tank t\n')
-            f.write('LEFT JOIN suraksha_certificate c ON c.tankId = t.id\n')
-            f.write('GROUP BY t.id, t.tankNumber;\n\n')
+            f.write('LEFT JOIN suraksha_certificate c ON c."tankId" = t.id\n')
+            f.write('GROUP BY t.id, t."tankNumber";\n\n')
         
         # Cleaning with bay assignments
         if 'iso_cleaning' in table_names and 'bay_assignment' in table_names and 'bays' in table_names:
             f.write('-- Cleaning jobs with bay assignments\n')
             f.write('SELECT \n')
             f.write('    c.id as cleaning_id,\n')
-            f.write('    b.bayNumber,\n')
+            f.write('    b."bayNumber",\n')
             f.write('    ba.status as assignment_status,\n')
-            f.write('    ba.assignedAt\n')
+            f.write('    ba."assignedAt"\n')
             f.write('FROM iso_cleaning c\n')
-            f.write('JOIN bay_assignment ba ON ba.isoCleaningId = c.id\n')
-            f.write('JOIN bays b ON ba.bayId = b.id\n')
+            f.write('JOIN bay_assignment ba ON ba."isoCleaningId" = c.id\n')
+            f.write('JOIN bays b ON ba."bayId" = b.id\n')
             f.write('WHERE ba.status = \'ACTIVE\';\n\n')
         
         # Vehicles with tanks (both in and out)
@@ -347,10 +349,10 @@ def generate_schema_files(schema_data):
             f.write('SELECT \n')
             f.write('    v.vehicle_number,\n')
             f.write('    v.in_date_time,\n')
-            f.write('    t.tankNumber,\n')
-            f.write('    t.isoTankStatus\n')
+            f.write('    t."tankNumber",\n')
+            f.write('    t."isoTankStatus"\n')
             f.write('FROM vehicle_in v\n')
-            f.write('LEFT JOIN iso_tank t ON t.vehicleInId = v.id\n')
+            f.write('LEFT JOIN iso_tank t ON t."vehicleInId" = v.id\n')
             f.write('WHERE DATE(v.in_date_time) = CURRENT_DATE;\n\n')
         
         # Certificates with checklist data
@@ -361,7 +363,7 @@ def generate_schema_files(schema_data):
             f.write('    c."createdAt",\n')
             f.write('    COUNT(cl.id) as checklist_items\n')
             f.write('FROM suraksha_certificate c\n')
-            f.write('LEFT JOIN suraksha_checklist cl ON cl.certificateId = c.id\n')
+            f.write('LEFT JOIN suraksha_checklist cl ON cl."certificateId" = c.id\n')
             f.write('GROUP BY c.id, c."createdAt"\n')
             f.write('ORDER BY c."createdAt" DESC;\n\n')
         

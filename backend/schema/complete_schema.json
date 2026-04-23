@@ -1,6 +1,6 @@
 {
   "database_type": "PostgreSQL",
-  "extracted_at": "2026-04-23T16:26:48.584699",
+  "extracted_at": "2026-04-23T17:01:28.702815",
   "tables": {
     "TankDimensions": {
       "type": "BASE TABLE",

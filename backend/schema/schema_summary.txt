@@ -1,5 +1,5 @@
 Database Schema Summary
-Generated: 2026-04-23T16:26:48.584699
+Generated: 2026-04-23T17:01:28.702815
 Database: PostgreSQL
 Total Tables: 71
 

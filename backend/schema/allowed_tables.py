@@ -1,6 +1,6 @@
 """Auto-generated list of allowed tables."""
 
-# Generated on: 2026-04-23T16:26:48.584699
+# Generated on: 2026-04-23T17:01:28.702815
 # Total tables: 71
 
 ALLOWED_TABLES = {

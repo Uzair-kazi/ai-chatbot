@@ -11,7 +11,9 @@
 **IMPORTANT**: This is a PostgreSQL database. Use PostgreSQL syntax:
 - Date functions: `EXTRACT(MONTH FROM "createdAt")`, `CURRENT_DATE`, `NOW()`
 - NOT MySQL functions like `MONTH()`, `CURDATE()`
-- Column names are case-sensitive, use double quotes for mixed case: `"createdAt"`
+- **CRITICAL**: Column names with mixed case MUST use double quotes: `"vehicleInId"`, `"createdAt"`, `"isoTankStatus"`
+- Without quotes, PostgreSQL converts to lowercase and queries will fail
+- Example: `t.vehicleInId` is WRONG → use `t."vehicleInId"` instead
 
 ## Tank Tables
 
@@ -236,41 +238,41 @@ Use these patterns to query related data across tables. All examples use proper 
 ```sql
 -- ISO tanks with their entry vehicle information
 SELECT 
-    t.tankNumber,
-    t.isoTankStatus,
+    t."tankNumber",
+    t."isoTankStatus",
     v.vehicle_number,
     v.in_date_time
 FROM iso_tank t
-JOIN vehicle_in v ON t.vehicleInId = v.id
-WHERE t.isoTankStatus = 'ACTIVE';
+JOIN vehicle_in v ON t."vehicleInId" = v.id
+WHERE t."isoTankStatus" = 'ACTIVE';
 
 -- Tanks with their certificates
 SELECT 
-    t.tankNumber,
+    t."tankNumber",
     COUNT(c.id) as certificate_count
 FROM iso_tank t
-LEFT JOIN suraksha_certificate c ON c.tankId = t.id
-GROUP BY t.id, t.tankNumber;
+LEFT JOIN suraksha_certificate c ON c."tankId" = t.id
+GROUP BY t.id, t."tankNumber";
 
 -- Cleaning jobs with bay assignments
 SELECT 
     c.id as cleaning_id,
-    b.bayNumber,
+    b."bayNumber",
     ba.status as assignment_status,
-    ba.assignedAt
+    ba."assignedAt"
 FROM iso_cleaning c
-JOIN bay_assignment ba ON ba.isoCleaningId = c.id
-JOIN bays b ON ba.bayId = b.id
+JOIN bay_assignment ba ON ba."isoCleaningId" = c.id
+JOIN bays b ON ba."bayId" = b.id
 WHERE ba.status = 'ACTIVE';
 
 -- Vehicles that brought in tanks (with tank details)
 SELECT 
     v.vehicle_number,
     v.in_date_time,
-    t.tankNumber,
-    t.isoTankStatus
+    t."tankNumber",
+    t."isoTankStatus"
 FROM vehicle_in v
-LEFT JOIN iso_tank t ON t.vehicleInId = v.id
+LEFT JOIN iso_tank t ON t."vehicleInId" = v.id
 WHERE DATE(v.in_date_time) = CURRENT_DATE;
 
 -- Certificates with their checklist completion
@@ -279,7 +281,7 @@ SELECT
     c."createdAt",
     COUNT(cl.id) as checklist_items
 FROM suraksha_certificate c
-LEFT JOIN suraksha_checklist cl ON cl.certificateId = c.id
+LEFT JOIN suraksha_checklist cl ON cl."certificateId" = c.id
 GROUP BY c.id, c."createdAt"
 ORDER BY c."createdAt" DESC;
 
