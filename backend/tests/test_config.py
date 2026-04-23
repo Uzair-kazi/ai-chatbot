@@ -43,6 +43,44 @@ def test_config_supports_openai_provider(monkeypatch):
     assert settings.llm_provider == "openai"
 
 
+def test_config_supports_deepseek_provider(monkeypatch):
+    """Happy path: Config supports DeepSeek as LLM provider."""
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@localhost/db")
+    monkeypatch.setenv("LLM_PROVIDER", "deepseek")
+    monkeypatch.setenv("LLM_API_KEY", "test-api-key")
+    
+    settings = Settings()
+    settings.validate_config()
+    
+    assert settings.llm_provider == "deepseek"
+    assert settings.llm_base_url == "https://api.deepseek.com"
+
+
+def test_config_supports_groq_provider(monkeypatch):
+    """Happy path: Config supports Groq as LLM provider."""
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@localhost/db")
+    monkeypatch.setenv("LLM_PROVIDER", "groq")
+    monkeypatch.setenv("LLM_API_KEY", "test-api-key")
+    
+    settings = Settings()
+    settings.validate_config()
+    
+    assert settings.llm_provider == "groq"
+    assert settings.llm_base_url == "https://api.groq.com/openai/v1"
+
+
+def test_config_supports_gemini_provider(monkeypatch):
+    """Happy path: Config supports Gemini as LLM provider."""
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@localhost/db")
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_API_KEY", "test-api-key")
+    
+    settings = Settings()
+    settings.validate_config()
+    
+    assert settings.llm_provider == "gemini"
+
+
 def test_config_raises_error_when_database_url_missing(monkeypatch):
     """Edge case: Config raises clear error when DATABASE_URL is missing."""
     monkeypatch.setenv("LLM_PROVIDER", "claude")
@@ -68,7 +106,7 @@ def test_config_raises_error_when_llm_provider_missing(monkeypatch):
 def test_config_raises_error_for_unsupported_llm_provider(monkeypatch):
     """Edge case: Config raises clear error when LLM_PROVIDER is unsupported."""
     monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@localhost/db")
-    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_PROVIDER", "unsupported_provider")
     monkeypatch.setenv("LLM_API_KEY", "test-api-key")
     
     with pytest.raises(ValidationError) as exc_info:
@@ -76,7 +114,7 @@ def test_config_raises_error_for_unsupported_llm_provider(monkeypatch):
     
     error_str = str(exc_info.value)
     assert "llm_provider" in error_str.lower()
-    assert "gemini" in error_str.lower()
+    assert "unsupported_provider" in error_str.lower()
 
 
 def test_config_uses_default_session_timeout(monkeypatch):

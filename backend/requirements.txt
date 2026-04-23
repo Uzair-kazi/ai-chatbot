@@ -4,8 +4,9 @@ uvicorn[standard]>=0.27.0
 python-dotenv>=1.0.0
 
 # LLM providers
-anthropic>=0.18.1
-openai>=1.12.0
+anthropic>=0.18.1  # Claude
+openai>=1.12.0     # OpenAI, DeepSeek, Groq (OpenAI-compatible)
+google-generativeai>=0.3.0  # Gemini
 
 # Database - using psycopg (pure Python) instead of psycopg2-binary for compatibility
 psycopg[binary]>=3.1.0

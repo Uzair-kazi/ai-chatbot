@@ -11,8 +11,11 @@ class Settings(BaseSettings):
     database_url: str
     
     # LLM Provider
-    llm_provider: Literal["claude", "openai"]
+    llm_provider: Literal["claude", "openai", "deepseek", "groq", "gemini"]
     llm_api_key: str
+    
+    # Optional: Base URL for OpenAI-compatible providers (DeepSeek, Groq)
+    llm_base_url: Optional[str] = None
     
     # Session Management
     session_timeout_minutes: int = 60
@@ -30,10 +33,11 @@ class Settings(BaseSettings):
     
     def validate_config(self) -> None:
         """Validate configuration values."""
-        if self.llm_provider not in ["claude", "openai"]:
+        supported_providers = ["claude", "openai", "deepseek", "groq", "gemini"]
+        if self.llm_provider not in supported_providers:
             raise ValueError(
                 f"Unsupported LLM_PROVIDER: {self.llm_provider}. "
-                "Must be 'claude' or 'openai'"
+                f"Must be one of: {', '.join(supported_providers)}"
             )
         
         if not self.llm_api_key or self.llm_api_key == "your_api_key_here":
@@ -43,6 +47,12 @@ class Settings(BaseSettings):
         
         if not self.database_url:
             raise ValueError("DATABASE_URL must be set")
+        
+        # Set default base URLs for OpenAI-compatible providers
+        if self.llm_provider == "deepseek" and not self.llm_base_url:
+            self.llm_base_url = "https://api.deepseek.com"
+        elif self.llm_provider == "groq" and not self.llm_base_url:
+            self.llm_base_url = "https://api.groq.com/openai/v1"
 
 
 # Global settings instance - will be initialized when needed
