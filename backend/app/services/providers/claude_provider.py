@@ -21,21 +21,58 @@ def load_database_schema() -> str:
         with open(schema_path, 'r', encoding='utf-8') as f:
             schema_content = f.read()
         
-        logger.info("Loaded database schema from llm_schema.md")
+        logger.info("Successfully loaded database schema from llm_schema.md")
         return schema_content
         
+    except FileNotFoundError:
+        logger.warning("Schema file llm_schema.md not found, using fallback schema. Run 'python scripts/extract_schema.py' to generate the complete schema.")
+        return _get_fallback_schema()
+    except PermissionError:
+        logger.warning("Permission denied reading schema file, using fallback schema")
+        return _get_fallback_schema()
     except Exception as e:
-        logger.error(f"Failed to load schema from file: {e}")
-        # Fallback schema if file is not available
-        return """
-Tank Management System Database Schema (PostgreSQL):
+        logger.error(f"Unexpected error loading schema file: {e}, using fallback schema")
+        return _get_fallback_schema()
 
-IMPORTANT: This is a PostgreSQL database. Use PostgreSQL syntax:
+
+def _get_fallback_schema() -> str:
+    """Get minimal fallback schema when main schema file is unavailable."""
+    return """# Tank Management System Database Schema (PostgreSQL)
+
+CRITICAL INSTRUCTIONS:
+- This is a PostgreSQL database - use PostgreSQL syntax only
+- NEVER query information_schema, pg_catalog, or any system tables
+- Use ONLY the tables listed below
+- All schema information is provided - do not attempt to discover more
+
+## PostgreSQL Syntax Requirements:
 - Date functions: EXTRACT(MONTH FROM "createdAt"), CURRENT_DATE, NOW()
 - NOT MySQL functions like MONTH(), CURDATE()
 - Column names are case-sensitive, use double quotes for mixed case: "createdAt"
 
-Main tables: iso_tank, service_tank, suraksha_certificate, vehicle_in, vehicle_out
+## Core Tables Available:
+- iso_tank: Main tank inventory (columns: id, tankNumber, isoTankStatus, "createdAt")
+- service_tank: Service tank records (columns: id, tankId, serviceType, "createdAt")
+- suraksha_certificate: Safety certificates (columns: id, tankId, certificateType, "createdAt")
+- vehicle_in: Vehicle entry logs (columns: id, vehicleNumber, "createdAt")
+- vehicle_out: Vehicle exit logs (columns: id, vehicleNumber, "createdAt")
+- areas: Location areas (columns: id, name, description)
+- clients: Client information (columns: id, name, "createdAt")
+
+## Example Queries:
+```sql
+-- Count active tanks
+SELECT COUNT(*) FROM iso_tank WHERE isoTankStatus = 'ACTIVE';
+
+-- Recent certificates
+SELECT COUNT(*) FROM suraksha_certificate 
+WHERE EXTRACT(MONTH FROM "createdAt") = EXTRACT(MONTH FROM CURRENT_DATE);
+
+-- Vehicle entries today
+SELECT COUNT(*) FROM vehicle_in WHERE DATE("createdAt") = CURRENT_DATE;
+```
+
+WARNING: This is a minimal fallback schema. For complete schema information, ensure llm_schema.md is available.
 """
 
 
