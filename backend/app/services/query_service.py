@@ -7,6 +7,8 @@ from typing import Optional, Any
 import logging
 from datetime import datetime, timezone
 import psycopg
+import os
+import sys
 
 from app.core.database import get_db
 from app.core.config import get_settings
@@ -19,87 +21,40 @@ class QueryValidationError(Exception):
     pass
 
 
+def load_allowed_tables() -> set[str]:
+    """Load allowed tables from the extracted schema file."""
+    try:
+        # Get the path to the schema file
+        current_dir = os.path.dirname(os.path.abspath(__file__))
+        schema_path = os.path.join(current_dir, "..", "..", "schema", "allowed_tables.py")
+        schema_path = os.path.normpath(schema_path)
+        
+        # Add the schema directory to Python path temporarily
+        schema_dir = os.path.dirname(schema_path)
+        if schema_dir not in sys.path:
+            sys.path.insert(0, schema_dir)
+        
+        # Import the allowed tables
+        from allowed_tables import ALLOWED_TABLES
+        
+        logger.info(f"Loaded {len(ALLOWED_TABLES)} allowed tables from schema file")
+        return ALLOWED_TABLES
+        
+    except Exception as e:
+        logger.error(f"Failed to load allowed tables from schema file: {e}")
+        # Fallback to a minimal set if schema file is not available
+        return {
+            "iso_tank", "service_tank", "suraksha_certificate", 
+            "vehicle_in", "vehicle_out", "areas", "clients"
+        }
+
+
 class QueryValidator:
     """Validates SQL queries for safety before execution."""
     
-    # Known tables in the tank management database
-    ALLOWED_TABLES = {
-        # Main tank tables
-        "iso_tank",
-        "service_tank", 
-        "tank_images",
-        "TankDimensions",
-        "TankThikness",
-        
-        # Vehicle and entry tables
-        "vehicle_in",
-        "vehicle_out",
-        "general_vehicle",
-        
-        # Inspection and cleaning
-        "iso_inspection",
-        "iso_cleaning",
-        "iso_cleaning_history",
-        "service_inspections",
-        "service_cleanings",
-        "service_cleaning_process",
-        "cleaning_information",
-        "service_cleaning_informations",
-        
-        # Certificates
-        "iso_certificates",
-        "service_certificates",
-        "certificate_entries",
-        "certificate_fields",
-        "service_certificate_entries",
-        "suraksha_certificate",
-        
-        # Checklists and surveys
-        "surveyForm",
-        "survey_checklist",
-        "checklist_categories",
-        "checklist_entries",
-        "checklist_groups",
-        "checklist_items",
-        "external_checklist",
-        "document_checklist",
-        "suraksha_checklist",
-        
-        # Locations and areas
-        "areas",
-        "sub_areas",
-        "bays",
-        "bay_assignment",
-        
-        # Clients and business
-        "clients",
-        "service_clients",
-        "shippers",
-        "transporters",
-        "suraksha_client_emails",
-        
-        # Estimates and rates
-        "estimates",
-        "service_estimates", 
-        "estimate_items",
-        "estimate_rates",
-        "estimate_tasks",
-        
-        # Other operational tables
-        "inspection_cycles",
-        "due_test",
-        "rejected_tankers",
-        "suraksha_tanker",
-        "suraksha_vehicle",
-        "compartment",
-        "baffles",
-        "swing_bolt",
-        "prv",
-        "visitor",
-        "user",
-        "roles",
-        "roles_modules"
-    }
+    def __init__(self):
+        """Initialize validator with allowed tables from schema."""
+        self.ALLOWED_TABLES = load_allowed_tables()
     
     # Dangerous patterns to reject
     FORBIDDEN_PATTERNS = {
@@ -203,7 +158,7 @@ class QueryValidator:
         unknown_tables = tables - self.ALLOWED_TABLES
         
         if unknown_tables:
-            return False, f"Unknown table(s): {', '.join(sorted(unknown_tables))}. Allowed tables: {', '.join(sorted(self.ALLOWED_TABLES))}"
+            return False, f"Unknown table(s): {', '.join(sorted(unknown_tables))}. Allowed tables: {', '.join(sorted(list(self.ALLOWED_TABLES)))}"
         
         return True, None
     

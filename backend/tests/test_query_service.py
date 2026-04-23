@@ -17,7 +17,7 @@ def validator():
 
 def test_valid_simple_select(validator):
     """Happy path: Valid SELECT query on known table passes validation."""
-    query = "SELECT * FROM tanks"
+    query = "SELECT * FROM iso_tank"
     is_valid, error = validator.validate(query)
     
     assert is_valid is True
@@ -26,7 +26,7 @@ def test_valid_simple_select(validator):
 
 def test_valid_select_with_where(validator):
     """Happy path: SELECT with WHERE clause passes validation."""
-    query = "SELECT id, name, capacity FROM tanks WHERE capacity > 1000"
+    query = "SELECT id, tankNumber FROM iso_tank WHERE id > 1000"
     is_valid, error = validator.validate(query)
     
     assert is_valid is True
@@ -36,10 +36,10 @@ def test_valid_select_with_where(validator):
 def test_valid_select_with_join(validator):
     """Happy path: SELECT with JOIN passes validation."""
     query = """
-        SELECT t.name, tr.reading_value, tr.reading_date
-        FROM tanks t
-        JOIN tank_readings tr ON t.id = tr.tank_id
-        WHERE tr.reading_date > '2024-01-01'
+        SELECT it.tankNumber, vi.id, vi."createdAt"
+        FROM iso_tank it
+        JOIN vehicle_in vi ON it.vehicleInId = vi.id
+        WHERE vi."createdAt" > '2024-01-01'
     """
     is_valid, error = validator.validate(query)
     
@@ -49,7 +49,7 @@ def test_valid_select_with_join(validator):
 
 def test_valid_select_with_order_by(validator):
     """Happy path: SELECT with ORDER BY passes validation."""
-    query = "SELECT * FROM tanks ORDER BY capacity DESC"
+    query = "SELECT * FROM iso_tank ORDER BY id DESC"
     is_valid, error = validator.validate(query)
     
     assert is_valid is True
@@ -59,9 +59,9 @@ def test_valid_select_with_order_by(validator):
 def test_valid_select_with_group_by(validator):
     """Happy path: SELECT with GROUP BY and aggregate functions passes validation."""
     query = """
-        SELECT tank_id, COUNT(*) as reading_count, AVG(reading_value) as avg_value
-        FROM tank_readings
-        GROUP BY tank_id
+        SELECT isoTankStatus, COUNT(*) as tank_count
+        FROM iso_tank
+        GROUP BY isoTankStatus
         HAVING COUNT(*) > 10
     """
     is_valid, error = validator.validate(query)
@@ -73,10 +73,10 @@ def test_valid_select_with_group_by(validator):
 def test_valid_select_multiple_tables(validator):
     """Happy path: SELECT from multiple known tables passes validation."""
     query = """
-        SELECT t.name, l.location_name, tt.type_name
-        FROM tanks t
-        JOIN locations l ON t.location_id = l.id
-        JOIN tank_types tt ON t.type_id = tt.id
+        SELECT it.tankNumber, c.name, a.name
+        FROM iso_tank it
+        JOIN clients c ON it.id = c.id
+        JOIN areas a ON it.id = a.id
     """
     is_valid, error = validator.validate(query)
     
@@ -88,7 +88,7 @@ def test_valid_select_multiple_tables(validator):
 
 def test_insert_query_rejected(validator):
     """Error path: INSERT query is rejected."""
-    query = "INSERT INTO tanks (name, capacity) VALUES ('Tank X', 5000)"
+    query = "INSERT INTO iso_tank (tankNumber) VALUES ('Tank X')"
     is_valid, error = validator.validate(query)
     
     assert is_valid is False
@@ -98,7 +98,7 @@ def test_insert_query_rejected(validator):
 
 def test_update_query_rejected(validator):
     """Error path: UPDATE query is rejected."""
-    query = "UPDATE tanks SET capacity = 6000 WHERE id = 1"
+    query = "UPDATE iso_tank SET tankNumber = 'Tank Y' WHERE id = 1"
     is_valid, error = validator.validate(query)
     
     assert is_valid is False
@@ -108,7 +108,7 @@ def test_update_query_rejected(validator):
 
 def test_delete_query_rejected(validator):
     """Error path: DELETE query is rejected."""
-    query = "DELETE FROM tanks WHERE id = 1"
+    query = "DELETE FROM iso_tank WHERE id = 1"
     is_valid, error = validator.validate(query)
     
     assert is_valid is False
@@ -118,7 +118,7 @@ def test_delete_query_rejected(validator):
 
 def test_drop_table_rejected(validator):
     """Error path: DROP TABLE query is rejected."""
-    query = "DROP TABLE tanks"
+    query = "DROP TABLE iso_tank"
     is_valid, error = validator.validate(query)
     
     assert is_valid is False
@@ -127,7 +127,7 @@ def test_drop_table_rejected(validator):
 
 def test_alter_table_rejected(validator):
     """Error path: ALTER TABLE query is rejected."""
-    query = "ALTER TABLE tanks ADD COLUMN new_field VARCHAR(100)"
+    query = "ALTER TABLE iso_tank ADD COLUMN new_field VARCHAR(100)"
     is_valid, error = validator.validate(query)
     
     assert is_valid is False
@@ -145,7 +145,7 @@ def test_create_table_rejected(validator):
 
 def test_truncate_rejected(validator):
     """Error path: TRUNCATE query is rejected."""
-    query = "TRUNCATE TABLE tanks"
+    query = "TRUNCATE TABLE iso_tank"
     is_valid, error = validator.validate(query)
     
     assert is_valid is False
@@ -213,7 +213,7 @@ def test_multiple_unknown_tables_rejected(validator):
 
 def test_mixed_known_unknown_tables_rejected(validator):
     """Edge case: SELECT with mix of known and unknown tables is rejected."""
-    query = "SELECT * FROM tanks JOIN unknown_table ON tanks.id = unknown_table.tank_id"
+    query = "SELECT * FROM iso_tank JOIN unknown_table ON iso_tank.id = unknown_table.tank_id"
     is_valid, error = validator.validate(query)
     
     assert is_valid is False
@@ -262,9 +262,9 @@ def test_multiple_statements_rejected(validator):
 def test_case_insensitive_validation(validator):
     """Edge case: Validation works regardless of SQL keyword case."""
     queries = [
-        "select * from tanks",
-        "SELECT * FROM tanks",
-        "SeLeCt * FrOm tanks"
+        "select * from iso_tank",
+        "SELECT * FROM iso_tank",
+        "SeLeCt * FrOm iso_tank"
     ]
     
     for query in queries:
@@ -277,8 +277,8 @@ def test_query_with_comments(validator):
     """Edge case: Query with SQL comments is handled correctly."""
     query = """
         -- Get all tanks
-        SELECT * FROM tanks
-        WHERE capacity > 1000  -- Only large tanks
+        SELECT * FROM iso_tank
+        WHERE id > 1000  -- Only tanks with high IDs
     """
     is_valid, error = validator.validate(query)
     
@@ -289,8 +289,8 @@ def test_query_with_comments(validator):
 def test_query_with_subquery(validator):
     """Happy path: SELECT with subquery passes validation."""
     query = """
-        SELECT * FROM tanks
-        WHERE id IN (SELECT tank_id FROM tank_readings WHERE reading_value > 100)
+        SELECT * FROM iso_tank
+        WHERE id IN (SELECT vehicleInId FROM vehicle_in WHERE id > 100)
     """
     is_valid, error = validator.validate(query)
     
@@ -299,17 +299,22 @@ def test_query_with_subquery(validator):
 
 
 def test_allowed_tables_list(validator):
-    """Verify the list of allowed tables is correct."""
+    """Verify the list of allowed tables includes real database tables."""
+    # Check that some key tables from the extracted schema are present
     expected_tables = {
-        "tanks",
-        "tank_readings",
-        "tank_types",
-        "locations",
-        "alerts",
-        "maintenance_logs"
+        "iso_tank",
+        "service_tank", 
+        "suraksha_certificate",
+        "vehicle_in",
+        "vehicle_out",
+        "clients",
+        "areas"
     }
     
-    assert validator.ALLOWED_TABLES == expected_tables
+    # All expected tables should be in the allowed list
+    assert expected_tables.issubset(validator.ALLOWED_TABLES)
+    # Should have many more tables (71 total)
+    assert len(validator.ALLOWED_TABLES) >= 50
 
 
 # Query Execution Tests
@@ -337,19 +342,19 @@ def test_execute_query_returns_results(query_service):
     with patch('app.services.query_service.get_db') as mock_get_db:
         mock_db = MagicMock()
         mock_db.execute_query.return_value = [
-            {"id": "1", "name": "Tank A", "capacity": 5000},
-            {"id": "2", "name": "Tank B", "capacity": 3000}
+            {"id": "1", "tankNumber": "Tank A", "isoTankStatus": "ACTIVE"},
+            {"id": "2", "tankNumber": "Tank B", "isoTankStatus": "INACTIVE"}
         ]
         mock_get_db.return_value = mock_db
         
         # Recreate service with mocked db
         service = QueryService()
-        result = service.execute_query("SELECT * FROM tanks")
+        result = service.execute_query("SELECT * FROM iso_tank")
         
         assert result["success"] is True
         assert len(result["data"]) == 2
-        assert result["data"][0]["name"] == "Tank A"
-        assert result["data"][1]["name"] == "Tank B"
+        assert result["data"][0]["tankNumber"] == "Tank A"
+        assert result["data"][1]["tankNumber"] == "Tank B"
         assert result["row_count"] == 2
         assert result["truncated"] is False
         assert "executed_at" in result
@@ -363,7 +368,7 @@ def test_execute_query_returns_empty_list(query_service):
         mock_get_db.return_value = mock_db
         
         service = QueryService()
-        result = service.execute_query("SELECT * FROM tanks WHERE id = '999'")
+        result = service.execute_query("SELECT * FROM iso_tank WHERE id = '999'")
         
         assert result["success"] is True
         assert result["data"] == []
@@ -376,12 +381,12 @@ def test_execute_query_truncates_large_results(query_service):
     with patch('app.services.query_service.get_db') as mock_get_db:
         mock_db = MagicMock()
         # Create 150 rows (exceeds default max of 100)
-        large_result = [{"id": str(i), "name": f"Tank {i}"} for i in range(150)]
+        large_result = [{"id": str(i), "tankNumber": f"Tank {i}"} for i in range(150)]
         mock_db.execute_query.return_value = large_result
         mock_get_db.return_value = mock_db
         
         service = QueryService()
-        result = service.execute_query("SELECT * FROM tanks")
+        result = service.execute_query("SELECT * FROM iso_tank")
         
         assert result["success"] is True
         assert len(result["data"]) == 100  # Truncated to max_result_rows
@@ -396,7 +401,7 @@ def test_execute_query_validation_failure(query_service):
         mock_get_db.return_value = mock_db
         
         service = QueryService()
-        result = service.execute_query("INSERT INTO tanks VALUES (1, 'Tank X')")
+        result = service.execute_query("INSERT INTO iso_tank VALUES (1, 'Tank X')")
         
         assert result["success"] is False
         assert "error" in result
@@ -414,7 +419,7 @@ def test_execute_query_syntax_error(query_service):
         
         service = QueryService()
         # This query passes validation (valid SELECT on known table) but will fail at execution
-        result = service.execute_query("SELECT * FROM tanks")
+        result = service.execute_query("SELECT * FROM iso_tank")
         
         assert result["success"] is False
         assert "syntax error" in result["error"].lower()
@@ -428,7 +433,7 @@ def test_execute_query_database_error(query_service):
         mock_get_db.return_value = mock_db
         
         service = QueryService()
-        result = service.execute_query("SELECT invalid_column FROM tanks")
+        result = service.execute_query("SELECT invalid_column FROM iso_tank")
         
         assert result["success"] is False
         assert "database error" in result["error"].lower()
@@ -442,7 +447,7 @@ def test_execute_query_connection_failure(query_service):
         mock_get_db.return_value = mock_db
         
         service = QueryService()
-        result = service.execute_query("SELECT * FROM tanks")
+        result = service.execute_query("SELECT * FROM iso_tank")
         
         assert result["success"] is False
         assert "failed to connect" in result["error"].lower()
@@ -452,12 +457,12 @@ def test_execute_query_logs_execution(query_service, caplog):
     """Integration: Query execution is logged."""
     with patch('app.services.query_service.get_db') as mock_get_db:
         mock_db = MagicMock()
-        mock_db.execute_query.return_value = [{"id": "1", "name": "Tank A"}]
+        mock_db.execute_query.return_value = [{"id": "1", "tankNumber": "Tank A"}]
         mock_get_db.return_value = mock_db
         
         service = QueryService()
         with caplog.at_level(logging.INFO):
-            result = service.execute_query("SELECT * FROM tanks")
+            result = service.execute_query("SELECT * FROM iso_tank")
         
         assert result["success"] is True
         # Check that query was logged
