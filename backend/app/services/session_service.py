@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime, timezone, timedelta
 from typing import Optional, Any
 import logging
+import psycopg
 
 from app.core.config import get_settings
 from app.core.database import get_app_db
@@ -66,23 +67,28 @@ class SessionService:
         try:
             with self.db.get_connection() as conn:
                 with conn.cursor() as cur:
-                    # Check if session exists and is not expired
-                    cur.execute(
-                        "SELECT id FROM chat_sessions WHERE id = %s AND expires_at > %s",
-                        (session_id, datetime.now(timezone.utc))
-                    )
-                    if not cur.fetchone():
-                        logger.warning(f"Session not found or expired: {session_id}")
+                    # Insert message atomically - foreign key constraint ensures session exists
+                    # This eliminates race condition between session check and insert
+                    try:
+                        cur.execute(
+                            """
+                            INSERT INTO chat_messages (session_id, role, content, sql_query, row_count)
+                            SELECT %s, %s, %s, %s, %s
+                            WHERE EXISTS (
+                                SELECT 1 FROM chat_sessions 
+                                WHERE id = %s AND expires_at > %s
+                            )
+                            RETURNING id
+                            """,
+                            (session_id, role, content, sql_query, row_count, session_id, datetime.now(timezone.utc))
+                        )
+                        result = cur.fetchone()
+                        if not result:
+                            logger.warning(f"Session not found or expired: {session_id}")
+                            return False
+                    except psycopg.IntegrityError:
+                        logger.warning(f"Session not found: {session_id}")
                         return False
-                    
-                    # Insert message
-                    cur.execute(
-                        """
-                        INSERT INTO chat_messages (session_id, role, content, sql_query, row_count)
-                        VALUES (%s, %s, %s, %s, %s)
-                        """,
-                        (session_id, role, content, sql_query, row_count)
-                    )
                     
                     # Keep newest N messages, delete older ones beyond limit
                     cur.execute(
