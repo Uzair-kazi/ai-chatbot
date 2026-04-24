@@ -1,6 +1,6 @@
 """API routes for the tank management assistant."""
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, status, Depends
 import logging
 
 from app.models.schemas import (
@@ -14,6 +14,7 @@ from app.services.llm_service import get_llm_service
 from app.services.query_service import get_query_service
 from app.core.database import get_db
 from app.core.config import get_settings
+from app.core.auth import get_current_user
 
 logger = logging.getLogger(__name__)
 
@@ -21,9 +22,11 @@ router = APIRouter()
 
 
 @router.post("/chat", response_model=ChatResponse, status_code=status.HTTP_200_OK)
-async def chat(request: ChatRequest) -> ChatResponse:
+async def chat(request: ChatRequest, user: dict = Depends(get_current_user)) -> ChatResponse:
     """
     Process a user question and return an AI-generated response.
+    
+    Requires authentication with Admin role.
     
     This endpoint:
     1. Creates or retrieves a session for conversation continuity
@@ -35,6 +38,9 @@ async def chat(request: ChatRequest) -> ChatResponse:
     session_service = get_session_service()
     llm_service = get_llm_service()
     query_service = get_query_service()
+    
+    # Extract user_id for logging
+    user_id = user.get("id")
     
     try:
         # Get or create session
@@ -58,7 +64,7 @@ async def chat(request: ChatRequest) -> ChatResponse:
         conversation_history = conversation_history[:-1]
         
         # Generate SQL from question
-        logger.info(f"Processing question for session {session_id}: {request.question[:100]}...")
+        logger.info(f"Processing question for session {session_id}, user {user_id}: {request.question[:100]}...")
         sql_result = llm_service.generate_sql_from_question(
             user_question=request.question,
             conversation_history=conversation_history
@@ -141,7 +147,7 @@ async def chat(request: ChatRequest) -> ChatResponse:
         response_text = format_result.get("response", "")
         session_service.add_message(session_id, "assistant", response_text, sql_query=sql_query, row_count=row_count)
         
-        logger.info(f"Successfully processed question for session {session_id}")
+        logger.info(f"Successfully processed question for session {session_id}, user {user_id}")
         
         return ChatResponse(
             success=True,
@@ -162,13 +168,18 @@ async def chat(request: ChatRequest) -> ChatResponse:
 
 
 @router.get("/sessions/{session_id}", response_model=SessionHistoryResponse, status_code=status.HTTP_200_OK)
-async def get_session_history(session_id: str) -> SessionHistoryResponse:
+async def get_session_history(session_id: str, user: dict = Depends(get_current_user)) -> SessionHistoryResponse:
     """
     Retrieve conversation history for a session.
+    
+    Requires authentication with Admin role.
     
     Useful for debugging and reviewing past conversations.
     """
     session_service = get_session_service()
+    
+    # Extract user_id for logging
+    user_id = user.get("id")
     
     try:
         session = session_service.get_session(session_id)
@@ -181,6 +192,8 @@ async def get_session_history(session_id: str) -> SessionHistoryResponse:
         
         # Get conversation history
         messages = session_service.get_conversation_history(session_id)
+        
+        logger.info(f"Retrieved session history for session {session_id}, user {user_id}")
         
         return SessionHistoryResponse(
             success=True,
