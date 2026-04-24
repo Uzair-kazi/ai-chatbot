@@ -25,6 +25,13 @@ class Settings(BaseSettings):
     query_timeout_seconds: int = 30
     max_result_rows: int = 100
     
+    # JWT Authentication
+    jwt_secret_key: str
+    
+    # Rate Limiting
+    rate_limit_service_rpm: int = 500
+    rate_limit_user_rpm: int = 50
+    
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -51,6 +58,17 @@ class Settings(BaseSettings):
         
         if not self.app_database_url:
             raise ValueError("APP_DATABASE_URL must be set")
+        
+        # Validate JWT configuration
+        if not self.jwt_secret_key or self.jwt_secret_key.strip() == "":
+            raise ValueError("JWT_SECRET_KEY must be set and non-empty")
+        
+        # Validate rate limiting configuration
+        if self.rate_limit_service_rpm <= 0:
+            raise ValueError("RATE_LIMIT_SERVICE_RPM must be a positive integer")
+        
+        if self.rate_limit_user_rpm <= 0:
+            raise ValueError("RATE_LIMIT_USER_RPM must be a positive integer")
         
         # Set default base URLs for OpenAI-compatible providers
         if self.llm_provider == "deepseek" and not self.llm_base_url:

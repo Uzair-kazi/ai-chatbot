@@ -49,6 +49,8 @@ async def startup_event():
     logger.info(f"LLM Provider: {settings.llm_provider}")
     logger.info(f"Session Timeout: {settings.session_timeout_minutes} minutes")
     logger.info(f"Max Result Rows: {settings.max_result_rows}")
+    logger.info(f"JWT Authentication: enabled (secret key: {'*' * 8})")
+    logger.info(f"Rate Limiting: service={settings.rate_limit_service_rpm} req/min, user={settings.rate_limit_user_rpm} req/min")
     
     # Start background cleanup task
     asyncio.create_task(cleanup_sessions_periodically())
