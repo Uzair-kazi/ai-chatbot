@@ -2,7 +2,7 @@
 -- Run this script as a PostgreSQL superuser
 
 -- Create the user (change password as needed)
-CREATE USER chatbot_readonly WITH PASSWORD 'your_secure_password_here';
+CREATE USER chatbot_readonly WITH PASSWORD '123456';
 
 -- Grant USAGE on the public schema
 GRANT USAGE ON SCHEMA public TO chatbot_readonly;

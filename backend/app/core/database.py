@@ -15,9 +15,14 @@ logger = logging.getLogger(__name__)
 class DatabaseConnection:
     """Manages PostgreSQL database connections with connection pooling."""
     
-    def __init__(self):
-        """Initialize database connection manager."""
-        self.settings = get_settings()
+    def __init__(self, connection_url: str):
+        """
+        Initialize database connection manager.
+        
+        Args:
+            connection_url: PostgreSQL connection string
+        """
+        self.connection_url = connection_url
         self._pool = None
     
     def _get_pool(self):
@@ -25,7 +30,7 @@ class DatabaseConnection:
         if self._pool is None:
             try:
                 self._pool = ConnectionPool(
-                    conninfo=self.settings.database_url,
+                    conninfo=self.connection_url,
                     min_size=1,
                     max_size=10,
                     timeout=30,
@@ -111,13 +116,24 @@ class DatabaseConnection:
             logger.info("Database connection pool closed")
 
 
-# Global database connection instance
+# Global database connection instances
 _db_connection: DatabaseConnection | None = None
+_app_db_connection: DatabaseConnection | None = None
 
 
 def get_db() -> DatabaseConnection:
-    """Get or create the global database connection instance."""
+    """Get or create the global database connection instance for readonly user."""
     global _db_connection
     if _db_connection is None:
-        _db_connection = DatabaseConnection()
+        settings = get_settings()
+        _db_connection = DatabaseConnection(settings.database_url)
     return _db_connection
+
+
+def get_app_db() -> DatabaseConnection:
+    """Get or create the global database connection instance for app user."""
+    global _app_db_connection
+    if _app_db_connection is None:
+        settings = get_settings()
+        _app_db_connection = DatabaseConnection(settings.app_database_url)
+    return _app_db_connection

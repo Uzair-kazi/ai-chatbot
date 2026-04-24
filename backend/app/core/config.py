@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     
     # Database
     database_url: str
+    app_database_url: str  # Database connection for app user (session writes)
     
     # LLM Provider
     llm_provider: Literal["claude", "openai", "deepseek", "groq", "gemini"]
@@ -47,6 +48,9 @@ class Settings(BaseSettings):
         
         if not self.database_url:
             raise ValueError("DATABASE_URL must be set")
+        
+        if not self.app_database_url:
+            raise ValueError("APP_DATABASE_URL must be set")
         
         # Set default base URLs for OpenAI-compatible providers
         if self.llm_provider == "deepseek" and not self.llm_base_url:

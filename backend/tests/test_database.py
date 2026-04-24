@@ -10,6 +10,7 @@ from app.core.database import DatabaseConnection, get_db
 def mock_settings(monkeypatch):
     """Mock settings for testing."""
     monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@localhost/testdb")
+    monkeypatch.setenv("APP_DATABASE_URL", "postgresql://appuser:pass@localhost/testdb")
     monkeypatch.setenv("LLM_PROVIDER", "openai")
     monkeypatch.setenv("LLM_API_KEY", "test-key")
 
@@ -17,7 +18,7 @@ def mock_settings(monkeypatch):
 @pytest.fixture
 def db_connection(mock_settings):
     """Create a database connection instance for testing."""
-    return DatabaseConnection()
+    return DatabaseConnection("postgresql://user:pass@localhost/testdb")
 
 
 def test_connection_establishes_successfully(db_connection):

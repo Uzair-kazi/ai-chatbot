@@ -102,7 +102,7 @@ async def chat(request: ChatRequest) -> ChatResponse:
             logger.error(f"Query execution failed: {error_msg}")
             
             # Add error response to session
-            session_service.add_message(session_id, "assistant", f"Error: {error_msg}")
+            session_service.add_message(session_id, "assistant", f"Error: {error_msg}", sql_query=sql_query)
             
             return ChatResponse(
                 success=False,
@@ -127,7 +127,7 @@ async def chat(request: ChatRequest) -> ChatResponse:
             
             # Fallback: return raw data
             response_text = f"Query returned {row_count} result(s). {str(query_data[:3])}"
-            session_service.add_message(session_id, "assistant", response_text)
+            session_service.add_message(session_id, "assistant", response_text, sql_query=sql_query, row_count=row_count)
             
             return ChatResponse(
                 success=True,
@@ -139,7 +139,7 @@ async def chat(request: ChatRequest) -> ChatResponse:
         
         # Success! Add assistant response to session
         response_text = format_result.get("response", "")
-        session_service.add_message(session_id, "assistant", response_text)
+        session_service.add_message(session_id, "assistant", response_text, sql_query=sql_query, row_count=row_count)
         
         logger.info(f"Successfully processed question for session {session_id}")
         
@@ -179,10 +179,13 @@ async def get_session_history(session_id: str) -> SessionHistoryResponse:
                 detail=f"Session not found or expired: {session_id}"
             )
         
+        # Get conversation history
+        messages = session_service.get_conversation_history(session_id)
+        
         return SessionHistoryResponse(
             success=True,
             session_id=session_id,
-            messages=session["messages"],
+            messages=messages,
             created_at=session["created_at"].isoformat(),
             last_activity=session["last_activity"].isoformat()
         )
