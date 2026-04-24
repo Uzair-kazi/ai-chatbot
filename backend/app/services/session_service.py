@@ -84,7 +84,7 @@ class SessionService:
                         (session_id, role, content, sql_query, row_count)
                     )
                     
-                    # Enforce 10-message limit: delete oldest messages beyond limit
+                    # Keep newest N messages, delete older ones beyond limit
                     cur.execute(
                         """
                         DELETE FROM chat_messages
