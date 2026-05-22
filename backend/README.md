@@ -6,10 +6,12 @@ AI-powered conversational interface for tank management database queries using F
 
 - **Natural Language Queries**: Ask questions about tanks in plain English
 - **Multiple LLM Providers**: Support for Claude, OpenAI, DeepSeek, Groq, and Gemini
+- **JWT Authentication**: Secure API access using JWT tokens from Croyance portal (Admin role required)
+- **Rate Limiting**: Service-wide (500 req/min) and per-user (50 req/min) rate limits
 - **Session Persistence**: Conversation history stored in PostgreSQL, survives server restarts
 - **Read-Only Database Access**: Separate users for tank data (readonly) and session management (app)
 - **Automatic Session Cleanup**: Background task removes expired sessions every 5 minutes
-- **Comprehensive Testing**: 72+ tests covering all services and providers
+- **Comprehensive Testing**: 123+ tests covering all services and providers
 
 ## Architecture
 
@@ -105,6 +107,14 @@ DATABASE_URL=postgresql://chatbot_readonly:your_password@localhost:5432/croyance
 # Session Database (app user - same database, different permissions)
 APP_DATABASE_URL=postgresql://chatbot_app:your_password@localhost:5432/croyance
 
+# JWT Authentication (REQUIRED)
+# Secret key must match the JWT_SECRET_KEY used by Croyance portal
+JWT_SECRET_KEY=your_jwt_secret_key_here
+
+# Rate Limiting
+RATE_LIMIT_SERVICE_RPM=500  # Service-wide limit (requests per minute)
+RATE_LIMIT_USER_RPM=50      # Per-user limit (requests per minute)
+
 # LLM Provider Configuration
 LLM_PROVIDER=openai  # Options: openai, claude, deepseek, groq, gemini
 LLM_API_KEY=your_api_key_here
@@ -160,21 +170,67 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
 ### Health Check
 ```bash
 GET /api/health
+# Public endpoint, no authentication required
+```
+
+### Authentication
+
+All protected endpoints require a JWT token in the Authorization header:
+
+```bash
+Authorization: Bearer <jwt_token>
+```
+
+**JWT Token Requirements:**
+- Token must be signed with the same `JWT_SECRET_KEY` configured in `.env`
+- Token must contain a `role` field with value `"Admin"` (case-sensitive)
+- Token payload should include: `id`, `name`, `email`, `role`
+- Tokens are issued by the Croyance portal with 24-hour expiration
+
+**Example JWT Payload:**
+```json
+{
+  "id": "user_123",
+  "name": "John Doe",
+  "email": "john@example.com",
+  "role": "Admin",
+  "exp": 1234567890,
+  "iat": 1234567890
+}
+```
+
+### Rate Limiting
+
+Protected endpoints are rate-limited:
+- **Service-wide**: 500 requests per minute (all users combined)
+- **Per-user**: 50 requests per minute (per authenticated user)
+
+Rate limit exceeded responses return HTTP 429:
+```json
+{
+  "detail": "User rate limit exceeded (50 req/min). Try again in 45 seconds."
+}
 ```
 
 ### Create Session
 ```bash
 POST /api/sessions
+Authorization: Bearer <jwt_token>
+
 Response: {"session_id": "uuid"}
 ```
 
 ### Send Message
 ```bash
 POST /api/chat
+Authorization: Bearer <jwt_token>
+Content-Type: application/json
+
 Body: {
   "session_id": "uuid",
   "message": "What tanks do we have?"
 }
+
 Response: {
   "response": "We have 5 tanks...",
   "sql_query": "SELECT ...",  # Optional, if query was executed
@@ -185,6 +241,8 @@ Response: {
 ### Get Conversation History
 ```bash
 GET /api/sessions/{session_id}/history
+Authorization: Bearer <jwt_token>
+
 Response: {
   "history": [
     {"role": "user", "content": "What tanks do we have?"},
@@ -297,8 +355,12 @@ backend/
 │   ├── api/
 │   │   └── routes.py          # FastAPI endpoints
 │   ├── core/
+│   │   ├── auth.py            # JWT authentication & authorization
 │   │   ├── config.py          # Configuration management
-│   │   └── database.py        # Database connection pooling
+│   │   ├── database.py        # Database connection pooling
+│   │   └── rate_limiter.py    # Rate limiting service
+│   ├── middleware/
+│   │   └── rate_limit.py      # Rate limiting middleware
 │   ├── models/
 │   │   └── schemas.py         # Pydantic models
 │   ├── services/
@@ -315,7 +377,7 @@ backend/
 │   ├── setup_db_user.sql      # Create readonly user
 │   ├── setup_app_user.sql     # Create app user
 │   └── create_session_tables.sql  # Create session tables
-├── tests/                     # Test suite (72+ tests)
+├── tests/                     # Test suite (123+ tests)
 ├── .env.example               # Environment template
 ├── requirements.txt           # Python dependencies
 └── README.md                  # This file
@@ -323,11 +385,27 @@ backend/
 
 ## Security Considerations
 
+- **JWT Authentication**: All protected endpoints require valid JWT tokens with Admin role
+- **Rate Limiting**: Service-wide and per-user rate limits prevent abuse
 - **Read-Only Database User**: Tank data queries use a readonly user with no write permissions
 - **Separate App User**: Session management uses a separate user with limited permissions
 - **SQL Injection Protection**: All queries use parameterized statements
 - **API Key Security**: Never commit `.env` file to version control
 - **CORS Configuration**: Configure `allow_origins` in `main.py` for production
+- **Security Logging**: Authentication failures, authorization failures, and rate limit violations are logged
+
+### Authentication Flow
+
+1. User logs into Croyance portal
+2. Portal generates JWT token with user info and Admin role
+3. Frontend sends token in Authorization header: `Bearer <token>`
+4. Backend verifies token signature and checks for Admin role
+5. Request proceeds if valid, returns 401/403 if invalid
+
+### Known Security Tradeoffs
+
+- **24-hour token lifetime**: Tokens cannot be revoked before expiration. This is acceptable for the current use case but consider implementing token revocation if needed.
+- **In-memory rate limiting**: Rate limits reset on server restart. For multi-instance deployments, use Redis or similar.
 
 ## Contributing
 

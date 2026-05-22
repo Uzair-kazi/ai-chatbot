@@ -8,6 +8,7 @@ import asyncio
 from app.api.routes import router
 from app.core.config import get_settings
 from app.services.session_service import get_session_service
+from app.middleware.rate_limit import RateLimitMiddleware
 
 # Configure logging
 logging.basicConfig(
@@ -34,6 +35,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Add rate limiting middleware (after CORS)
+app.add_middleware(RateLimitMiddleware)
 
 # Include API routes
 app.include_router(router, prefix="/api", tags=["chat"])
